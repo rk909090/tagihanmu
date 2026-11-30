@@ -1,15 +1,12 @@
 import "server-only";
+import { dbConnectionConfig } from "./db-config";
 import mysql, { type Pool, type PoolConnection, type ResultSetHeader, type RowDataPacket } from "mysql2/promise";
 
 const globalForDb = globalThis as unknown as { __tagihanmuPool?: Pool };
 
 function createPool(): Pool {
   const p = mysql.createPool({
-    host: process.env.DB_HOST || "127.0.0.1",
-    port: Number(process.env.DB_PORT || 3306),
-    user: process.env.DB_USER,
-    password: process.env.DB_PASSWORD || "",
-    database: process.env.DB_NAME || "tagihanmu",
+    ...dbConnectionConfig(),
     waitForConnections: true,
     connectionLimit: 10,
     // DATE/DATETIME dikembalikan sebagai string agar tidak bergeser zona waktu

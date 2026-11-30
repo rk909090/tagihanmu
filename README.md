@@ -56,16 +56,28 @@ Catatan: pemasangan PWA ("Instal aplikasi") di Android/iOS butuh **HTTPS**, sehi
 | Perintah | Fungsi |
 | --- | --- |
 | `npm run dev` | Server pengembangan (port 3100) + nyalakan DB lokal |
-| `npm run build` / `npm start` | Build & jalankan mode produksi (port 3100) |
-| `npm run db:setup` | Buat database/user (jika `DB_ADMIN_*` diisi) dan terapkan `db/schema.sql` |
+| `npm run build` / `npm run start:local` | Build & jalankan mode produksi di lokal (port 3100) |
+| `npm run db:setup` | Buat database/user (jika `DB_ADMIN_*` diisi) dan terapkan skema `db/schema.mjs` |
 | `npm run db:start` | Nyalakan instance MariaDB lokal proyek |
 | `npm run images` | Buat ulang ilustrasi via OpenRouter (`openai/gpt-image-2.6-sunburst`), lalu `node scripts/make-icons.mjs` untuk ikon PWA |
 | `npm run lint` | ESLint |
 
+## Produksi (Hostinger Cloud)
+
+Live di **https://tagihanmu.my.id**, dibangun otomatis dari branch `main` repo ini (Node.js, `npm run build` lalu `npm start`).
+
+- Env vars diatur di hPanel → Website → Node.js → Environment variables:
+  `SESSION_SECRET`, `APP_URL`, `SMTP_*` (opsional), serta `DB_HOST/DB_PORT/DB_NAME/DB_USER/DB_PASSWORD`
+  yang dibuat otomatis oleh Hostinger saat database disiapkan.
+- Tabel database dibuat otomatis saat server menyala (`src/instrumentation.ts` → `src/lib/migrate.ts`,
+  idempoten). Set `AUTO_MIGRATE=false` untuk mematikannya.
+- `DB_HOST=localhost` otomatis dipetakan ke `127.0.0.1` (lihat `src/lib/db-config.ts`).
+- `npm start` memakai port dari variabel `PORT` yang diberikan hosting. Di lokal pakai `npm run start:local` (port 3100).
+
 ## Struktur
 
 ```
-db/schema.sql                 Skema MySQL
+db/schema.mjs                 Skema MySQL (sumber tunggal; dipakai db:setup db/schema.sql                 Skema MySQL migrasi otomatis)
 scripts/                      ensure-db, db-setup, generate-images, make-icons
 public/illustrations/         Logo, maskot "Tagi" & ilustrasi (AI, OpenRouter Sunburst)
 public/icons/                 Ikon PWA
