@@ -29,23 +29,32 @@ export async function runMigrations() {
   }
 }
 
-/** Catat versi & collation server, dan uji pola perbandingan string yang pernah gagal di hosting. */
+/**
+ * Catat versi & collation server, lalu uji pola query yang dipakai aplikasi.
+ * Catatan: di MariaDB Hostinger, membandingkan parameter prepared statement dengan teks literal
+ * (mis. `IF(? = 'paid', ...)`) gagal dengan "Illegal mix of collations" apa pun collation koneksinya.
+ * Karena itu kode aplikasi tidak memakai pola tersebut; uji di bawah memastikan pola penggantinya aman.
+ */
 async function logDbDiagnostics(conn: mysql.Connection) {
   try {
     const [rows] = await conn.query("SELECT VERSION() AS v, @@collation_connection AS cc, @@collation_database AS cdb");
     const r = (rows as { v: string; cc: string; cdb: string }[])[0];
     console.log(`[db] Server ${r.v} | collation koneksi=${r.cc} | database=${r.cdb}`);
-    const probe = async (label: string, c: mysql.Connection) => {
+    const checks: [string, string, (string | number)[]][] = [
+      ["IF(?) dengan angka", "SELECT IF(?, 1, 0) AS r", [1]],
+      ["parameter = kolom", "SELECT COUNT(*) AS r FROM invoices WHERE status = ?", ["paid"]],
+      ["kolom LIKE parameter", "SELECT COUNT(*) AS r FROM clients WHERE name LIKE ?", ["%a%"]],
+    ];
+    const results: string[] = [];
+    for (const [label, sql, params] of checks) {
       try {
-        await c.execute("SELECT IF(? = 'paid', 1, 0) AS r", ["paid"]);
-        console.log(`[db] Uji perbandingan string (${label}): OK`);
+        await conn.execute(sql, params);
+        results.push(`${label}: OK`);
       } catch (e) {
-        console.log(`[db] Uji perbandingan string (${label}): GAGAL - ${(e as Error).message}`);
+        results.push(`${label}: GAGAL - ${(e as Error).message}`);
       }
-    };
-    await probe("koneksi sekarang", conn);
-    const legacy = await mysql.createConnection({ ...dbConnectionConfig(), charset: "UTF8MB4", connectTimeout: 10000 });
-    await probe("setelan lama utf8mb4_general_ci", legacy).finally(() => legacy.end().catch(() => {}));
+    }
+    console.log(`[db] Uji pola query: ${results.join(" | ")}`);
   } catch (e) {
     console.log("[db] Diagnostik dilewati:", (e as Error).message);
   }
