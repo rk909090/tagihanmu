@@ -14,7 +14,6 @@ function createPool(): Pool {
     // DECIMAL dikembalikan sebagai number (aman untuk nominal hingga ~9 kuadriliun)
     decimalNumbers: true,
     timezone: "Z",
-    charset: "utf8mb4",
   });
   // Semua DATETIME (NOW(), CURRENT_TIMESTAMP) disimpan & dibaca dalam UTC agar konsisten
   // di komputer lokal maupun server hosting. Ditampilkan sesuai zona waktu di Pengaturan.

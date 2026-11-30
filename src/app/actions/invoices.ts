@@ -118,11 +118,12 @@ export async function saveInvoice(id: number | null, _prev: ActionState, formDat
         await conn.execute(
           `UPDATE invoices SET client_id=?, number=?, title=?, issue_date=?, due_date=?, currency=?, discount_type=?,
              discount_value=?, tax_rate=?, subtotal=?, discount_amount=?, tax_amount=?, total=?, notes=?, terms=?, status=?,
-             paid_at = IF(? = 'paid', COALESCE(paid_at, NOW()), NULL)
+             paid_at = IF(?, COALESCE(paid_at, NOW()), NULL)
            WHERE id=? AND user_id=?`,
           [
             d.client_id, number, d.title, d.issue_date, d.due_date, d.currency, d.discount_type, d.discount_value,
-            d.tax_rate, totals.subtotal, totals.discount, totals.tax, totals.total, d.notes, d.terms, status, status, id, me.id,
+            d.tax_rate, totals.subtotal, totals.discount, totals.tax, totals.total, d.notes, d.terms, status,
+            status === "paid" ? 1 : 0, id, me.id,
           ],
         );
         await conn.execute("DELETE FROM invoice_items WHERE invoice_id = ?", [id]);
@@ -254,8 +255,10 @@ async function syncPaymentStatus(conn: PoolConnection, invoiceId: number) {
     else status = r.sent_at || status === "sent" || status === "partial" || status === "paid" ? "sent" : "draft";
   }
   await conn.execute(
-    "UPDATE invoices SET amount_paid = ?, status = ?, paid_at = IF(? = 'paid', COALESCE(paid_at, NOW()), NULL), sent_at = IF(? <> 'draft', COALESCE(sent_at, NOW()), sent_at) WHERE id = ?",
-    [paid, status, status, status, invoiceId],
+    // Perbandingan status dilakukan di JS (angka 0/1 ke SQL) agar tidak ada perbandingan string
+    // parameter-vs-literal yang bisa memicu "Illegal mix of collations" di server MySQL lain.
+    "UPDATE invoices SET amount_paid = ?, status = ?, paid_at = IF(?, COALESCE(paid_at, NOW()), NULL), sent_at = IF(?, COALESCE(sent_at, NOW()), sent_at) WHERE id = ?",
+    [paid, status, status === "paid" ? 1 : 0, status !== "draft" ? 1 : 0, invoiceId],
   );
   return status;
 }

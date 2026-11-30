@@ -11,5 +11,9 @@ export function dbConnectionConfig() {
     user: process.env.DB_USER,
     password: process.env.DB_PASSWORD || "",
     database: process.env.DB_NAME || "tagihanmu",
+    // Collation koneksi = collation tabel (db/schema.mjs). Tanpa ini mysql2 memakai
+    // utf8mb4_general_ci, dan server Hostinger menolak perbandingan campuran
+    // ("Illegal mix of collations ... utf8mb4_general_ci ... utf8mb4_unicode_ci").
+    charset: "UTF8MB4_UNICODE_CI",
   };
 }

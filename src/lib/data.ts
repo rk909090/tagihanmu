@@ -125,17 +125,19 @@ export async function getSettings(userId: number): Promise<Settings> {
 
 // ---------- Klien ----------
 export async function listClients(userId: number, q = ""): Promise<ClientWithStats[]> {
-  const like = `%${q.trim()}%`;
+  const term = q.trim();
+  const like = `%${term}%`;
+  const search = term ? "AND (c.name LIKE ? OR c.company LIKE ? OR c.email LIKE ?)" : "";
   return query<ClientWithStats>(
     `SELECT c.id, c.name, c.company, c.email, c.phone, c.address, c.notes, c.created_at,
             COUNT(i.id) AS invoice_count,
             COALESCE(SUM(i.status IN ('sent','partial')), 0) AS unpaid_count
        FROM clients c
        LEFT JOIN invoices i ON i.client_id = c.id
-      WHERE c.user_id = ? AND (? = '' OR c.name LIKE ? OR c.company LIKE ? OR c.email LIKE ?)
+      WHERE c.user_id = ? ${search}
       GROUP BY c.id
       ORDER BY c.name ASC`,
-    [userId, q.trim(), like, like, like],
+    term ? [userId, like, like, like] : [userId],
   );
 }
 
