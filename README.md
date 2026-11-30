@@ -1,0 +1,87 @@
+# Tagihanmu 🧾✨
+
+Aplikasi invoice bergaya kartun untuk freelancer (web developer & online marketer).
+Bikin invoice, kirim ke klien lewat WhatsApp / email / link, catat pembayaran, dan pantau siapa yang belum bayar.
+
+Dibuat dengan **Next.js 16** (App Router, Server Actions), **MySQL/MariaDB**, Tailwind CSS 4, dan bisa dipasang di HP sebagai **PWA**.
+
+## Fitur
+
+| Area | Yang bisa dilakukan |
+| --- | --- |
+| Akun | Setup akun pemilik pertama kali, login, ganti password. Hanya 1 akun (aplikasi pribadi). |
+| Dashboard | Total belum dibayar, telat bayar, uang masuk bulan ini, jumlah draft, grafik pemasukan 6 bulan, daftar jatuh tempo. |
+| Klien | Tambah, edit, cari, hapus (ditolak bila masih punya invoice), ringkasan tagihan per klien, tombol chat WhatsApp. |
+| Layanan | Katalog jasa + harga untuk dimasukkan ke invoice sekali klik (ada contoh preset web dev & marketing). |
+| Invoice | Nomor otomatis (`PREFIX-TAHUN-0001`) atau manual, banyak item, diskon (% / nominal), pajak (PPN 11%/12%/custom), multi mata uang (IDR, USD, SGD, AUD, EUR), catatan & syarat. |
+| Status | Draft → Terkirim → Dibayar Sebagian → Lunas, plus Terlambat (otomatis bila lewat jatuh tempo) dan Dibatalkan. |
+| Kirim | WhatsApp (pesan otomatis + link), email (SMTP), salin link. Pesan berubah jadi pengingat sopan bila terlambat. |
+| Halaman klien | Link publik `/i/<token>` untuk klien: lihat invoice, info pembayaran, unduh PDF / cetak. Tercatat kapan pertama kali dibuka (bot pratinjau link diabaikan). |
+| Pembayaran | Catat pembayaran sebagian/penuh, hapus pembayaran, status dihitung ulang otomatis, konfeti saat lunas 🎉. |
+| Lainnya | Duplikat invoice, batalkan/aktifkan lagi, hapus, riwayat aktivitas, upload logo usaha, pengaturan bawaan (pajak, jatuh tempo, zona waktu WIB/WITA/WIT). |
+| PWA | Bisa dipasang di layar utama HP, ikon & splash, halaman offline. |
+
+## Menjalankan di lokal
+
+Prasyarat: Node.js 20+ dan MySQL 8 / MariaDB 10.6+.
+
+```powershell
+npm install
+npm run db:setup   # buat database + tabel (lihat catatan .env.local di bawah)
+npm run dev        # http://localhost:3100
+```
+
+Buka `http://localhost:3100`. Saat pertama kali, kamu akan diarahkan ke halaman **setup** untuk membuat akun pemilik.
+
+### Konfigurasi `.env.local`
+
+Salin `.env.example` menjadi `.env.local`. Di komputer ini `.env.local` sudah dibuat dan berisi:
+
+- **Database**: instance MariaDB khusus proyek di port **3307**, datanya di folder `.db/` (tidak mengganggu MariaDB utama di port 3306).
+  `npm run dev` otomatis menyalakannya (skrip `scripts/ensure-db.mjs`). Untuk menyalakan manual: `npm run db:start`.
+- **SESSION_SECRET**: kunci acak untuk sesi login.
+- **APP_URL**: `http://localhost:3100`. Ganti ke domain aslimu setelah online, supaya link invoice bisa dibuka klien.
+- **SMTP_\***: kosong, jadi pengiriman email belum aktif. Isi dengan SMTP milikmu (mis. Gmail App Password, Zoho, Hostinger Mail) lalu restart.
+
+Ingin memakai MySQL lain (mis. MariaDB utama di 3306)? Ubah `DB_HOST/DB_PORT/DB_USER/DB_PASSWORD`, isi `DB_ADMIN_*` (atau buat database & user manual), kosongkan `MARIADB_BIN` dan `LOCAL_DB_DATADIR`, lalu jalankan `npm run db:setup`.
+
+### Membuka dari HP (jaringan Wi-Fi yang sama)
+
+`npm run dev` menampilkan alamat `Network: http://192.168.x.x:3100`. Buka alamat itu di HP.
+Catatan: pemasangan PWA ("Instal aplikasi") di Android/iOS butuh **HTTPS**, sehingga baru bisa dilakukan setelah aplikasi online
+(atau lewat `localhost` di komputer). Service worker sengaja tidak aktif di mode dev; uji PWA dengan `npm run build && npm start`.
+
+## Perintah
+
+| Perintah | Fungsi |
+| --- | --- |
+| `npm run dev` | Server pengembangan (port 3100) + nyalakan DB lokal |
+| `npm run build` / `npm start` | Build & jalankan mode produksi (port 3100) |
+| `npm run db:setup` | Buat database/user (jika `DB_ADMIN_*` diisi) dan terapkan `db/schema.sql` |
+| `npm run db:start` | Nyalakan instance MariaDB lokal proyek |
+| `npm run images` | Buat ulang ilustrasi via OpenRouter (`openai/gpt-image-2.6-sunburst`), lalu `node scripts/make-icons.mjs` untuk ikon PWA |
+| `npm run lint` | ESLint |
+
+## Struktur
+
+```
+db/schema.sql                 Skema MySQL
+scripts/                      ensure-db, db-setup, generate-images, make-icons
+public/illustrations/         Logo, maskot "Tagi" & ilustrasi (AI, OpenRouter Sunburst)
+public/icons/                 Ikon PWA
+public/sw.js, offline.html    Service worker & halaman offline
+src/proxy.ts                  Redirect cepat ke /login (Next 16: pengganti middleware)
+src/lib/                      db, sesi (JWT cookie), data access, format, perhitungan invoice, mailer
+src/app/actions/              Server Actions (auth, klien, layanan, invoice, pengaturan)
+src/app/(auth)/               Halaman login & setup
+src/app/(app)/                Dashboard, invoice, klien, layanan, pengaturan
+src/app/i/[token]/            Halaman invoice publik untuk klien (+ cetak PDF)
+```
+
+## Catatan jujur / batasan versi ini
+
+- **PDF** dibuat lewat dialog cetak browser ("Simpan sebagai PDF"), bukan generator PDF di server. Tata letak cetak sudah diuji: muat 1 halaman A4 untuk invoice 2 item.
+- **Email** sudah diuji ke server SMTP tiruan lokal, belum ke penyedia email sungguhan.
+- **Link invoice** baru bisa dibuka klien setelah aplikasi online dan `APP_URL` diisi domain.
+- Belum ada: invoice berulang (recurring), pengingat otomatis terjadwal, multi-pengguna/tim, laporan pajak/ekspor CSV, integrasi payment gateway.
+- Stat "Masuk bulan ini" & grafik dihitung dari tanggal pembayaran yang kamu catat. Grafik hanya menampilkan mata uang bawaan.

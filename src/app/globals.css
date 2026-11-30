@@ -1,0 +1,271 @@
+@import "tailwindcss";
+
+/* =========================================================
+   Tagihanmu — sistem desain "kartun stiker"
+   Garis tinta tebal, bayangan keras, warna permen.
+   ========================================================= */
+
+:root {
+  --c-ink: #1f1a2e;
+  --c-paper: #fffbf0;
+  --c-white: #ffffff;
+  --c-cream: #fff1c9;
+  --c-yellow: #ffd93d;
+  --c-yellow-deep: #f5b700;
+  --c-pink: #ff8fab;
+  --c-pink-soft: #ffd6e0;
+  --c-mint: #6ee7b7;
+  --c-mint-soft: #d1fae5;
+  --c-sky: #7dd3fc;
+  --c-sky-soft: #e0f2fe;
+  --c-lavender: #c4b5fd;
+  --c-lavender-soft: #ede9fe;
+  --c-orange: #ffb067;
+  --c-red: #ff5c5c;
+  --c-gray: #e5e1d8;
+  --c-muted: #6b6480;
+  --shadow-hard: 4px 4px 0 var(--c-ink);
+  --shadow-hard-lg: 6px 6px 0 var(--c-ink);
+  --radius-card: 22px;
+  --radius-btn: 14px;
+  color-scheme: light;
+}
+
+@theme inline {
+  --color-ink: var(--c-ink);
+  --color-paper: var(--c-paper);
+  --color-cream: var(--c-cream);
+  --color-yellow: var(--c-yellow);
+  --color-pink: var(--c-pink);
+  --color-pink-soft: var(--c-pink-soft);
+  --color-mint: var(--c-mint);
+  --color-mint-soft: var(--c-mint-soft);
+  --color-sky: var(--c-sky);
+  --color-sky-soft: var(--c-sky-soft);
+  --color-lavender: var(--c-lavender);
+  --color-lavender-soft: var(--c-lavender-soft);
+  --color-orange: var(--c-orange);
+  --color-red: var(--c-red);
+  --color-muted: var(--c-muted);
+  --font-sans: var(--font-body);
+  --font-display: var(--font-display);
+}
+
+html {
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  background-color: var(--c-paper);
+  background-image: radial-gradient(rgba(31, 26, 46, 0.09) 1.4px, transparent 1.4px);
+  background-size: 22px 22px;
+  color: var(--c-ink);
+  font-family: var(--font-body), ui-rounded, system-ui, sans-serif;
+}
+
+h1, h2, h3, .font-display {
+  font-family: var(--font-display), ui-rounded, system-ui, sans-serif;
+  letter-spacing: -0.01em;
+}
+
+/* Kelas komponen ada di @layer components agar utilitas Tailwind (mis. bg-yellow) bisa menimpanya */
+@layer components {
+  /* ---------- Kartu ---------- */
+  .card {
+    background: var(--c-white);
+    border: 3px solid var(--c-ink);
+    border-radius: var(--radius-card);
+    box-shadow: var(--shadow-hard);
+  }
+  .card-lg {
+    box-shadow: var(--shadow-hard-lg);
+  }
+
+  /* ---------- Tombol ---------- */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 46px;
+    padding: 0.55rem 1.1rem;
+    border: 3px solid var(--c-ink);
+    border-radius: var(--radius-btn);
+    background: var(--c-white);
+    color: var(--c-ink);
+    font-family: var(--font-display), ui-rounded, sans-serif;
+    font-weight: 600;
+    font-size: 1rem;
+    line-height: 1.1;
+    box-shadow: var(--shadow-hard);
+    transition: transform 0.12s ease, box-shadow 0.12s ease, background-color 0.15s;
+    cursor: pointer;
+    user-select: none;
+    white-space: nowrap;
+  }
+  .btn:hover {
+    transform: translate(-1px, -1px);
+    box-shadow: 5px 5px 0 var(--c-ink);
+  }
+  .btn:active {
+    transform: translate(4px, 4px);
+    box-shadow: 0 0 0 var(--c-ink);
+  }
+  .btn:disabled,
+  .btn[aria-disabled="true"] {
+    opacity: 0.55;
+    cursor: not-allowed;
+    transform: none;
+    box-shadow: 2px 2px 0 var(--c-ink);
+  }
+  .btn-sm {
+    min-height: 38px;
+    padding: 0.35rem 0.8rem;
+    font-size: 0.9rem;
+    border-radius: 12px;
+    box-shadow: 3px 3px 0 var(--c-ink);
+  }
+  .btn-icon {
+    min-height: 42px;
+    min-width: 42px;
+    padding: 0.4rem;
+  }
+  .btn-yellow { background: var(--c-yellow); }
+  .btn-pink { background: var(--c-pink); }
+  .btn-mint { background: var(--c-mint); }
+  .btn-sky { background: var(--c-sky); }
+  .btn-lavender { background: var(--c-lavender); }
+  .btn-danger { background: var(--c-red); color: var(--c-white); }
+  .btn-ghost {
+    border-color: transparent;
+    box-shadow: none;
+    background: transparent;
+  }
+  .btn-ghost:hover { background: var(--c-cream); box-shadow: none; transform: none; }
+
+  /* ---------- Form ---------- */
+  .label {
+    display: block;
+    font-family: var(--font-display), ui-rounded, sans-serif;
+    font-weight: 600;
+    font-size: 0.92rem;
+    margin-bottom: 0.35rem;
+  }
+  .input {
+    width: 100%;
+    min-height: 46px;
+    padding: 0.6rem 0.85rem;
+    border: 3px solid var(--c-ink);
+    border-radius: 13px;
+    background: var(--c-white);
+    font-size: 16px; /* cegah auto-zoom iOS */
+    color: var(--c-ink);
+    outline: none;
+    transition: box-shadow 0.12s, background-color 0.12s;
+  }
+  .input::placeholder { color: #a49db5; }
+  .input:focus {
+    background: #fffdf5;
+    box-shadow: 3px 3px 0 var(--c-ink), 0 0 0 4px var(--c-yellow);
+  }
+  textarea.input { min-height: 90px; resize: vertical; }
+  select.input {
+    appearance: none;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%231f1a2e' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 0.8rem center;
+    padding-right: 2.4rem;
+  }
+  .field-error {
+    margin-top: 0.3rem;
+    font-size: 0.85rem;
+    font-weight: 700;
+    color: #d6304d;
+  }
+
+  /* ---------- Badge stiker ---------- */
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    padding: 0.2rem 0.65rem;
+    border: 2.5px solid var(--c-ink);
+    border-radius: 999px;
+    font-family: var(--font-display), ui-rounded, sans-serif;
+    font-weight: 600;
+    font-size: 0.8rem;
+    box-shadow: 2px 2px 0 var(--c-ink);
+    white-space: nowrap;
+  }
+
+  /* ---------- Highlight & dekorasi ---------- */
+  .marker {
+    background: linear-gradient(transparent 55%, var(--c-yellow) 55%, var(--c-yellow) 90%, transparent 90%);
+    padding: 0 0.15em;
+  }
+  .squiggle {
+    height: 10px;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='10' viewBox='0 0 40 10'%3E%3Cpath d='M0 5 Q 5 0 10 5 T 20 5 T 30 5 T 40 5' fill='none' stroke='%231f1a2e' stroke-width='2.5'/%3E%3C/svg%3E") repeat-x;
+    background-size: 40px 10px;
+  }
+
+}
+
+/* ---------- Animasi ---------- */
+@keyframes wiggle {
+  0%, 100% { transform: rotate(-3deg); }
+  50% { transform: rotate(3deg); }
+}
+@keyframes floaty {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-8px); }
+}
+@keyframes pop-in {
+  0% { transform: scale(0.85) translateY(10px); opacity: 0; }
+  70% { transform: scale(1.03); opacity: 1; }
+  100% { transform: scale(1) translateY(0); }
+}
+@keyframes slide-up {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
+.animate-wiggle { animation: wiggle 2.4s ease-in-out infinite; }
+.animate-floaty { animation: floaty 3.2s ease-in-out infinite; }
+.animate-pop { animation: pop-in 0.38s cubic-bezier(0.2, 0.9, 0.3, 1.2) both; }
+.hover-wiggle:hover { animation: wiggle 0.5s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-wiggle, .animate-floaty, .animate-pop, .hover-wiggle:hover { animation: none; }
+  .btn, .btn:hover, .btn:active { transition: none; }
+}
+
+/* ---------- Area aman PWA (notch / home indicator) ---------- */
+.pb-safe { padding-bottom: calc(env(safe-area-inset-bottom) + 0.5rem); }
+.pt-safe { padding-top: env(safe-area-inset-top); }
+
+@layer components {
+  /* ---------- Kertas invoice ---------- */
+  .invoice-paper {
+    background: var(--c-white);
+    border: 3px solid var(--c-ink);
+    border-radius: 18px;
+    box-shadow: var(--shadow-hard-lg);
+  }
+
+}
+
+/* ---------- Cetak / PDF ---------- */
+@media print {
+  @page { size: A4; margin: 12mm; }
+  body { background: #fff !important; }
+  .no-print { display: none !important; }
+  .invoice-paper { box-shadow: none !important; border: 0 !important; border-radius: 0 !important; }
+  .print-plain { box-shadow: none !important; }
+  .invoice-paper section,
+  .invoice-paper li,
+  .invoice-paper dl,
+  .invoice-paper header { break-inside: avoid; page-break-inside: avoid; }
+  .invoice-paper .invoice-body { padding: 0.5rem 0 0 !important; }
+  .invoice-paper .invoice-body > section { margin-top: 1rem !important; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}
