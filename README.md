@@ -64,7 +64,12 @@ Catatan: pemasangan PWA ("Instal aplikasi") di Android/iOS butuh **HTTPS**, sehi
 
 ## Produksi (Hostinger Cloud)
 
-Live di **https://tagihanmu.my.id**, dibangun otomatis dari branch `main` repo ini (Node.js, `npm run build` lalu `npm start`).
+Live di **https://tagihanmu.my.id** (Hostinger Cloud, Node.js 24, `npm run build` = `next build --webpack`).
+
+- Deploy saat ini dari salinan bersih repo (`git archive HEAD` → folder `.deploy/` → upload lewat Hostinger).
+  Untuk deploy otomatis setiap `git push`, hubungkan GitHub sekali di hPanel (Websites → Manage → Advanced → Git),
+  lalu atur deploy dari repo `rk909090/tagihanmu` branch `main`.
+- Build memakai webpack karena Turbopack gagal menjalankan proses loader CSS di server build Hostinger.
 
 - Env vars diatur di hPanel → Website → Node.js → Environment variables:
   `SESSION_SECRET`, `APP_URL`, `SMTP_*` (opsional), serta `DB_HOST/DB_PORT/DB_NAME/DB_USER/DB_PASSWORD`
