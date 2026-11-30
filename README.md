@@ -77,7 +77,7 @@ Live di **https://tagihanmu.my.id**, dibangun otomatis dari branch `main` repo i
 ## Struktur
 
 ```
-db/schema.mjs                 Skema MySQL (sumber tunggal; dipakai db:setup db/schema.sql                 Skema MySQL migrasi otomatis)
+db/schema.mjs                 Skema MySQL (sumber tunggal; dipakai db:setup & migrasi otomatis)
 scripts/                      ensure-db, db-setup, generate-images, make-icons
 public/illustrations/         Logo, maskot "Tagi" & ilustrasi (AI, OpenRouter Sunburst)
 public/icons/                 Ikon PWA
