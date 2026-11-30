@@ -12,14 +12,9 @@ const nextConfig: NextConfig = {
       bodySizeLimit: "2mb", // upload logo (maks 1 MB) + overhead multipart
     },
   },
-  turbopack: {
-    rules: {
-      "*.css": {
-        loaders: ["@tailwindcss/turbopack"],
-        as: "*.css",
-      },
-    },
-  },
+  // Tailwind diproses lewat PostCSS (postcss.config.mjs). Build produksi memakai webpack
+  // (`next build --webpack`) karena di server build Hostinger, Turbopack gagal menjalankan
+  // proses Node terpisah untuk loader CSS.
   async headers() {
     return [
       {
