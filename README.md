@@ -15,7 +15,7 @@ Dibuat dengan **Next.js 16** (App Router, Server Actions), **MySQL/MariaDB**, Ta
 | Layanan | Katalog jasa + harga untuk dimasukkan ke invoice sekali klik (ada contoh preset web dev & marketing). |
 | Invoice | Nomor otomatis (`PREFIX-TAHUN-0001`) atau manual, banyak item, diskon (% / nominal), pajak (PPN 11%/12%/custom), multi mata uang (IDR, USD, SGD, AUD, EUR), catatan & syarat. |
 | Status | Draft → Terkirim → Dibayar Sebagian → Lunas, plus Terlambat (otomatis bila lewat jatuh tempo) dan Dibatalkan. |
-| Kirim | WhatsApp (pesan otomatis + link), email (SMTP), salin link. Pesan berubah jadi pengingat sopan bila terlambat. |
+| Kirim | WhatsApp (pesan otomatis + link), email via **Resend** (dengan pratinjau), salin link. Pesan berubah jadi pengingat sopan bila terlambat. |
 | Halaman klien | Link publik `/i/<token>` untuk klien: lihat invoice, info pembayaran, unduh PDF / cetak. Tercatat kapan pertama kali dibuka (bot pratinjau link diabaikan). |
 | Pembayaran | Catat pembayaran sebagian/penuh, hapus pembayaran, status dihitung ulang otomatis, konfeti saat lunas 🎉. |
 | Lainnya | Duplikat invoice, batalkan/aktifkan lagi, hapus, riwayat aktivitas, upload logo usaha, pengaturan bawaan (pajak, jatuh tempo, zona waktu WIB/WITA/WIT). |
@@ -41,7 +41,7 @@ Salin `.env.example` menjadi `.env.local`. Di komputer ini `.env.local` sudah di
   `npm run dev` otomatis menyalakannya (skrip `scripts/ensure-db.mjs`). Untuk menyalakan manual: `npm run db:start`.
 - **SESSION_SECRET**: kunci acak untuk sesi login.
 - **APP_URL**: `http://localhost:3100`. Ganti ke domain aslimu setelah online, supaya link invoice bisa dibuka klien.
-- **SMTP_\***: kosong, jadi pengiriman email belum aktif. Isi dengan SMTP milikmu (mis. Gmail App Password, Zoho, Hostinger Mail) lalu restart.
+- **RESEND_API_KEY / RESEND_FROM_EMAIL**: kosong, jadi pengiriman email belum aktif (pratinjau email tetap bisa). Lihat bagian *Email via Resend*.
 
 Ingin memakai MySQL lain (mis. MariaDB utama di 3306)? Ubah `DB_HOST/DB_PORT/DB_USER/DB_PASSWORD`, isi `DB_ADMIN_*` (atau buat database & user manual), kosongkan `MARIADB_BIN` dan `LOCAL_DB_DATADIR`, lalu jalankan `npm run db:setup`.
 
@@ -72,12 +72,30 @@ Live di **https://tagihanmu.my.id** (Hostinger Cloud, Node.js 24, `npm run build
 - Build memakai webpack karena Turbopack gagal menjalankan proses loader CSS di server build Hostinger.
 
 - Env vars diatur di hPanel → Website → Node.js → Environment variables:
-  `SESSION_SECRET`, `APP_URL`, `SMTP_*` (opsional), serta `DB_HOST/DB_PORT/DB_NAME/DB_USER/DB_PASSWORD`
+  `SESSION_SECRET`, `APP_URL`, `RESEND_API_KEY` & `RESEND_FROM_EMAIL` (opsional), serta `DB_HOST/DB_PORT/DB_NAME/DB_USER/DB_PASSWORD`
   yang dibuat otomatis oleh Hostinger saat database disiapkan.
 - Tabel database dibuat otomatis saat server menyala (`src/instrumentation.ts` → `src/lib/migrate.ts`,
   idempoten). Set `AUTO_MIGRATE=false` untuk mematikannya.
 - `DB_HOST=localhost` otomatis dipetakan ke `127.0.0.1` (lihat `src/lib/db-config.ts`).
 - `npm start` memakai port dari variabel `PORT` yang diberikan hosting. Di lokal pakai `npm run start:local` (port 3100).
+
+## Email via Resend
+
+1. Buat akun di https://resend.com lalu buat API key (akses *Sending* cukup).
+2. Agar bisa mengirim ke klien, verifikasi domain di https://resend.com/domains (mis. `tagihanmu.my.id`),
+   lalu tambahkan record DNS yang diberikan Resend di hPanel → Domains → DNS.
+3. Isi environment variables lalu restart aplikasi:
+   - `RESEND_API_KEY` = API key dari Resend
+   - `RESEND_FROM_EMAIL` = alamat di domain terverifikasi, mis. `invoice@tagihanmu.my.id`
+     (kosong = `onboarding@resend.dev`, yang hanya bisa mengirim ke email pemilik akun Resend)
+
+Format email yang dikirim:
+
+- **From**: `Nama Usahamu via Tagihanmu <RESEND_FROM_EMAIL>` (Resend hanya mengizinkan alamat di domain terverifikasi)
+- **Reply-To**: email usaha di Pengaturan (atau email akun bila kosong), jadi balasan klien langsung ke kamu
+- Isi email: blok "Dari" (nama & email kamu), pesan, ringkasan tagihan, tombol lihat invoice, info pembayaran,
+  dan footer "dibuat dengan Tagihanmu" + logo + https://tagihanmu.my.id
+- Tombol **Pratinjau email** di dialog kirim menampilkan HTML yang persis sama dengan yang akan dikirim.
 
 ## Struktur
 
@@ -98,7 +116,7 @@ src/app/i/[token]/            Halaman invoice publik untuk klien (+ cetak PDF)
 ## Catatan jujur / batasan versi ini
 
 - **PDF** dibuat lewat dialog cetak browser ("Simpan sebagai PDF"), bukan generator PDF di server. Tata letak cetak sudah diuji: muat 1 halaman A4 untuk invoice 2 item.
-- **Email** sudah diuji ke server SMTP tiruan lokal, belum ke penyedia email sungguhan.
+- **Email (Resend)** sudah diuji ke server tiruan yang meniru API Resend (bentuk request, header, penanganan error), belum dengan API key Resend asli.
 - **Link invoice** baru bisa dibuka klien setelah aplikasi online dan `APP_URL` diisi domain.
 - Belum ada: invoice berulang (recurring), pengingat otomatis terjadwal, multi-pengguna/tim, laporan pajak/ekspor CSV, integrasi payment gateway.
 - Stat "Masuk bulan ini" & grafik dihitung dari tanggal pembayaran yang kamu catat. Grafik hanya menampilkan mata uang bawaan.

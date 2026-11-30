@@ -5,7 +5,7 @@ import { requireUser } from "@/lib/auth";
 import { getInvoice, getSettings } from "@/lib/data";
 import { dateInZone, daysBetween, formatDate, formatDateTime, formatMoney, todayISO } from "@/lib/format";
 import { displayStatus } from "@/lib/invoice-calc";
-import { emailConfigured, publicInvoiceUrl } from "@/lib/mailer";
+import { emailConfigured, publicInvoiceUrl, usingResendTestSender } from "@/lib/mailer";
 import { PageHeader } from "@/components/server-ui";
 import { StatusBadge } from "@/components/ui";
 import { InvoiceDocument } from "@/components/invoice-document";
@@ -93,6 +93,7 @@ export default async function InvoiceDetailPage({ params }: PageProps<"/invoices
           publicUrl={url}
           isLocalUrl={isLocal}
           emailEnabled={emailConfigured()}
+          emailTestSender={usingResendTestSender()}
           businessName={settings.business_name}
           client={{ name: inv.client.name, company: inv.client.company, email: inv.client.email, phone: inv.client.phone }}
         />

@@ -11,7 +11,7 @@ import { addEvent, getInvoice, getSettings } from "@/lib/data";
 import { type ActionState, zodFieldErrors } from "@/lib/action-state";
 import { calcTotals, lineAmount, round2 } from "@/lib/invoice-calc";
 import { CURRENCIES, addDaysISO, formatMoney, todayISO } from "@/lib/format";
-import { emailConfigured, sendInvoiceMail } from "@/lib/mailer";
+import { buildInvoiceEmail, emailConfigured, sendViaResend, senderFromUser } from "@/lib/mailer";
 
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Tanggal tidak valid");
 
@@ -210,9 +210,24 @@ const emailSchema = z.object({
   message: z.string().trim().max(5000).default(""),
 });
 
+/** Pratinjau email: HTML yang PERSIS sama dengan yang akan dikirim lewat Resend. */
+export async function previewInvoiceEmail(
+  id: number,
+  input: { subject: string; message: string },
+): Promise<{ error?: string; html?: string; from?: string; replyTo?: string; subject?: string }> {
+  const me = await requireUser();
+  const inv = await getInvoice(me.id, id);
+  if (!inv) return { error: "Invoice tidak ditemukan." };
+  const settings = await getSettings(me.id);
+  const subject = String(input.subject ?? "").trim().slice(0, 200) || `Invoice ${inv.number}`;
+  const message = String(input.message ?? "").trim().slice(0, 5000);
+  const email = buildInvoiceEmail({ invoice: inv, settings, sender: senderFromUser(settings, me), subject, message });
+  return { html: email.html, from: email.from, replyTo: email.replyTo, subject: email.subject };
+}
+
 export async function sendInvoiceEmail(id: number, _prev: ActionState, formData: FormData): Promise<ActionState> {
   const me = await requireUser();
-  if (!emailConfigured()) return { error: "SMTP belum diatur di .env.local, jadi email belum bisa dikirim." };
+  if (!emailConfigured()) return { error: "RESEND_API_KEY belum diisi, jadi email belum bisa dikirim." };
   const raw = Object.fromEntries(formData);
   const parsed = emailSchema.safeParse({ ...raw, cc: String(raw.cc ?? "").trim() });
   if (!parsed.success) return { error: "Cek lagi isian email.", fieldErrors: zodFieldErrors(parsed.error) };
@@ -221,9 +236,16 @@ export async function sendInvoiceEmail(id: number, _prev: ActionState, formData:
   if (inv.status === "cancelled") return { error: "Invoice dibatalkan, tidak bisa dikirim." };
   const settings = await getSettings(me.id);
   try {
-    await sendInvoiceMail({ invoice: inv, settings, ...parsed.data });
+    const email = buildInvoiceEmail({
+      invoice: inv,
+      settings,
+      sender: senderFromUser(settings, me),
+      subject: parsed.data.subject,
+      message: parsed.data.message,
+    });
+    await sendViaResend(email, parsed.data.to, parsed.data.cc || undefined);
   } catch (e) {
-    console.error("Gagal kirim email:", e);
+    console.error("Gagal kirim email (Resend):", (e as Error).message);
     return { error: `Email gagal terkirim: ${(e as Error).message}` };
   }
   if (inv.status === "draft") {

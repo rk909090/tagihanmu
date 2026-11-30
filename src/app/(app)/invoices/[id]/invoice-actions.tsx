@@ -9,7 +9,8 @@ import {
   Ban, Check, Copy, CopyPlus, Eye, Mail, MessageCircle, Pencil, Printer, RotateCcw, Send, Trash2, Wallet,
 } from "lucide-react";
 import {
-  addPayment, cancelInvoice, deleteInvoice, duplicateInvoice, markSent, reactivateInvoice, sendInvoiceEmail,
+  addPayment, cancelInvoice, deleteInvoice, duplicateInvoice, markSent, previewInvoiceEmail, reactivateInvoice,
+  sendInvoiceEmail,
 } from "@/app/actions/invoices";
 import type { ActionState } from "@/lib/action-state";
 import { formatDate, formatMoney, toWhatsAppNumber } from "@/lib/format";
@@ -30,6 +31,7 @@ export type InvoiceActionsProps = {
   publicUrl: string;
   isLocalUrl: boolean;
   emailEnabled: boolean;
+  emailTestSender: boolean;
   businessName: string;
   client: { name: string; company: string; email: string; phone: string };
 };
@@ -244,20 +246,38 @@ function EmailForm(p: InvoiceActionsProps & { message: string; onSent: (m: strin
   useEffect(() => {
     if (state.ok && state.message) onSent(state.message);
   }, [state, onSent]);
-  if (!p.emailEnabled) {
-    return (
-      <div className="space-y-3 font-semibold">
-        <p>Pengiriman email belum aktif karena SMTP belum diatur.</p>
-        <p className="text-sm text-muted">
-          Isi <code>SMTP_HOST</code>, <code>SMTP_PORT</code>, <code>SMTP_USER</code>, <code>SMTP_PASSWORD</code>, dan <code>SMTP_FROM</code> di file{" "}
-          <code>.env.local</code>, lalu restart aplikasi. Sementara itu, kamu bisa kirim lewat WhatsApp atau salin link.
-        </p>
-      </div>
-    );
-  }
+  const subjectRef = useRef<HTMLInputElement>(null);
+  const messageRef = useRef<HTMLTextAreaElement>(null);
+  const [preview, setPreview] = useState<{ html: string; from: string; replyTo: string; subject: string } | null>(null);
+  const [previewError, setPreviewError] = useState<string | null>(null);
+  const [loadingPreview, startPreview] = useTransition();
+
+  const showPreview = () =>
+    startPreview(async () => {
+      setPreviewError(null);
+      const r = await previewInvoiceEmail(p.id, {
+        subject: subjectRef.current?.value ?? "",
+        message: messageRef.current?.value ?? "",
+      });
+      if (r.error || !r.html) setPreviewError(r.error ?? "Gagal membuat pratinjau.");
+      else setPreview({ html: r.html, from: r.from ?? "", replyTo: r.replyTo ?? "", subject: r.subject ?? "" });
+    });
+
   return (
     <form method="post" onSubmit={onSubmit} className="space-y-3">
       <FormMessage state={state} />
+      {!p.emailEnabled && (
+        <p className="rounded-xl border-[2.5px] border-ink bg-orange/40 px-3 py-2 text-sm font-bold">
+          ⚠️ Pengiriman email belum aktif: isi <code>RESEND_API_KEY</code> di environment variables lalu restart aplikasi.
+          Pratinjau tetap bisa dicoba.
+        </p>
+      )}
+      {p.emailEnabled && p.emailTestSender && (
+        <p className="rounded-xl border-[2.5px] border-ink bg-lavender-soft px-3 py-2 text-sm font-bold">
+          ℹ️ Masih memakai alamat uji Resend (<code>onboarding@resend.dev</code>): email hanya bisa dikirim ke email pemilik akun
+          Resend. Verifikasi domainmu di Resend lalu isi <code>RESEND_FROM_EMAIL</code> agar bisa kirim ke klien.
+        </p>
+      )}
       <div>
         <label className="label" htmlFor="em-to">Kepada</label>
         <input id="em-to" name="to" type="email" required defaultValue={p.client.email} className="input" />
@@ -271,6 +291,7 @@ function EmailForm(p: InvoiceActionsProps & { message: string; onSent: (m: strin
       <div>
         <label className="label" htmlFor="em-subject">Subjek</label>
         <input
+          ref={subjectRef}
           id="em-subject"
           name="subject"
           required
@@ -280,10 +301,38 @@ function EmailForm(p: InvoiceActionsProps & { message: string; onSent: (m: strin
       </div>
       <div>
         <label className="label" htmlFor="em-msg">Pesan</label>
-        <textarea id="em-msg" name="message" rows={7} className="input text-sm" defaultValue={p.message.replace(/\n\nDetail[^\n]*\n[^\n]*/, "")} />
-        <p className="mt-1 text-xs font-bold text-muted">Tombol &quot;Lihat & unduh invoice&quot; dan info pembayaran otomatis ditambahkan.</p>
+        <textarea
+          ref={messageRef}
+          id="em-msg"
+          name="message"
+          rows={7}
+          className="input text-sm"
+          defaultValue={p.message.replace(/\n\nDetail[^\n]*\n[^\n]*/, "")}
+        />
+        <p className="mt-1 text-xs font-bold text-muted">
+          Info pengirim, tombol &quot;Lihat & unduh invoice&quot;, info pembayaran, dan footer Tagihanmu otomatis ditambahkan.
+        </p>
       </div>
-      <SubmitButton pending={pending} className="btn-pink w-full" pendingText="Mengirim...">
+
+      <button type="button" className="btn btn-sky w-full" onClick={showPreview} disabled={loadingPreview}>
+        <Eye className="size-5" strokeWidth={2.75} /> {loadingPreview ? "Menyiapkan pratinjau..." : preview ? "Perbarui pratinjau" : "Pratinjau email"}
+      </button>
+      {previewError && <p className="field-error">{previewError}</p>}
+      {preview && (
+        <section className="overflow-hidden rounded-2xl border-[3px] border-ink bg-white" aria-label="Pratinjau email">
+          <dl className="space-y-0.5 border-b-[3px] border-ink bg-cream px-3 py-2 text-xs">
+            <div className="flex gap-2"><dt className="w-16 shrink-0 font-extrabold text-muted">Dari</dt><dd className="min-w-0 break-words font-bold">{preview.from}</dd></div>
+            <div className="flex gap-2"><dt className="w-16 shrink-0 font-extrabold text-muted">Balas ke</dt><dd className="min-w-0 break-words font-bold">{preview.replyTo}</dd></div>
+            <div className="flex gap-2"><dt className="w-16 shrink-0 font-extrabold text-muted">Subjek</dt><dd className="min-w-0 break-words font-bold">{preview.subject}</dd></div>
+          </dl>
+          <iframe title="Pratinjau isi email" srcDoc={preview.html} sandbox="allow-popups" className="block h-[520px] w-full border-0" />
+          <div className="flex justify-end border-t-[3px] border-ink bg-cream px-3 py-2">
+            <button type="button" className="btn btn-sm" onClick={() => setPreview(null)}>Tutup pratinjau</button>
+          </div>
+        </section>
+      )}
+
+      <SubmitButton pending={pending} disabled={!p.emailEnabled} className="btn-pink w-full" pendingText="Mengirim...">
         <Send className="size-5" strokeWidth={2.75} /> Kirim email
       </SubmitButton>
     </form>
