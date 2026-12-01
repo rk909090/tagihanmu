@@ -8,6 +8,7 @@ import { execute } from "@/lib/db";
 import { addEvent, getInvoiceByToken, getSettings } from "@/lib/data";
 import { formatDate, formatMoney, todayISO } from "@/lib/format";
 import { displayStatus } from "@/lib/invoice-calc";
+import { lastPaymentDate } from "@/lib/invoice-messages";
 import { InvoiceDocument } from "@/components/invoice-document";
 import { StatusBadge } from "@/components/ui";
 import { PrintButton } from "./print-button";
@@ -38,6 +39,7 @@ export default async function PublicInvoicePage({ params, searchParams }: PagePr
   const today = todayISO(settings.timezone);
   const status = displayStatus(inv.status, inv.due_date, today);
   const remaining = Math.max(0, inv.total - inv.amount_paid);
+  const lastPaid = lastPaymentDate(inv.payments);
   const sp = await searchParams;
   const autoPrint = sp.print === "1";
 
@@ -65,7 +67,12 @@ export default async function PublicInvoicePage({ params, searchParams }: PagePr
         <section className="no-print card mb-5 flex items-center gap-4 bg-yellow p-4 sm:p-5">
           <Image src="/illustrations/mascot.png" alt="" width={84} height={84} className="animate-wiggle w-16 shrink-0 sm:w-20" />
           <div>
-            <p className="font-bold">Total yang perlu dibayar</p>
+            {inv.amount_paid > 0 && (
+              <p className="mb-1 text-sm font-bold">
+                💜 Terima kasih, pembayaran {formatMoney(inv.amount_paid, inv.currency)} sudah diterima.
+              </p>
+            )}
+            <p className="font-bold">{inv.amount_paid > 0 ? "Sisa yang perlu dibayar" : "Total yang perlu dibayar"}</p>
             <p className="font-display text-3xl font-bold">{formatMoney(remaining, inv.currency)}</p>
             <p className="text-sm font-bold">Jatuh tempo {formatDate(inv.due_date, true)}</p>
           </div>
@@ -74,7 +81,13 @@ export default async function PublicInvoicePage({ params, searchParams }: PagePr
       {status === "paid" && (
         <section className="no-print card mb-5 flex items-center gap-4 bg-mint p-4 sm:p-5">
           <Image src="/illustrations/paid.png" alt="" width={84} height={84} className="w-16 shrink-0 sm:w-20" />
-          <p className="font-display text-xl font-bold">Invoice ini sudah lunas. Terima kasih banyak! 💚</p>
+          <div>
+            <p className="font-display text-xl font-bold">Invoice ini sudah lunas. Terima kasih banyak! 💚</p>
+            <p className="text-sm font-bold">
+              Pembayaran {formatMoney(inv.amount_paid, inv.currency)} diterima
+              {lastPaid ? ` pada ${formatDate(lastPaid, true)}` : ""}. Halaman ini bisa diunduh sebagai bukti lunas.
+            </p>
+          </div>
         </section>
       )}
 

@@ -1,6 +1,7 @@
 import type { InvoiceFull, Settings } from "@/lib/data";
 import { formatDate, formatMoney, formatNumber } from "@/lib/format";
 import type { DisplayStatus } from "@/lib/invoice-calc";
+import { lastPaymentDate } from "@/lib/invoice-messages";
 
 const STAMP: Partial<Record<DisplayStatus, { text: string; color: string }>> = {
   paid: { text: "LUNAS", color: "#10b981" },
@@ -20,6 +21,7 @@ export function InvoiceDocument({
 }) {
   const remaining = inv.total - inv.amount_paid;
   const stamp = STAMP[status];
+  const lastPaid = lastPaymentDate(inv.payments);
   const logoSrc = s.has_logo ? `/logo/${s.user_id}?v=${encodeURIComponent(s.logo_updated_at ?? "")}` : null;
 
   return (
@@ -142,18 +144,50 @@ export function InvoiceDocument({
             {inv.amount_paid > 0 && (
               <>
                 <div className="flex justify-between text-[#059669]"><dt>Sudah dibayar</dt><dd>− {formatMoney(inv.amount_paid, inv.currency)}</dd></div>
-                <div className="flex items-baseline justify-between rounded-xl bg-yellow px-2 py-1">
-                  <dt className="font-display font-bold">Sisa tagihan</dt>
-                  <dd className="font-display text-lg font-bold">{formatMoney(remaining, inv.currency)}</dd>
-                </div>
+                {status === "paid" ? (
+                  <div className="flex items-baseline justify-between rounded-xl bg-mint px-2 py-1">
+                    <dt className="font-display font-bold">Status</dt>
+                    <dd className="font-display text-lg font-bold">LUNAS ✅</dd>
+                  </div>
+                ) : (
+                  <div className="flex items-baseline justify-between rounded-xl bg-yellow px-2 py-1">
+                    <dt className="font-display font-bold">Sisa tagihan</dt>
+                    <dd className="font-display text-lg font-bold">{formatMoney(remaining, inv.currency)}</dd>
+                  </div>
+                )}
               </>
             )}
           </dl>
         </section>
 
+        {/* Riwayat pembayaran: membuat dokumen ini sekaligus berfungsi sebagai bukti bayar */}
+        {inv.payments.length > 0 && (
+          <section className="mt-7 rounded-2xl border-[2.5px] border-ink bg-mint-soft p-4" aria-label="Riwayat pembayaran">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <p className="font-display font-bold">✅ Riwayat pembayaran</p>
+              {status === "paid" && lastPaid && (
+                <p className="text-sm font-bold text-[#059669]">Lunas pada {formatDate(lastPaid, true)}</p>
+              )}
+            </div>
+            <ul className="mt-2 divide-y-2 divide-dashed divide-ink/20 text-sm">
+              {inv.payments.map((p) => (
+                <li key={p.id} className="flex items-start justify-between gap-3 py-2">
+                  <div className="min-w-0">
+                    <p className="font-bold">{formatDate(p.paid_on, true)}</p>
+                    {(p.method || p.note) && (
+                      <p className="font-semibold text-muted">{[p.method, p.note].filter(Boolean).join(" · ")}</p>
+                    )}
+                  </div>
+                  <p className="shrink-0 font-bold">{formatMoney(p.amount, inv.currency)}</p>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
         {/* Pembayaran & catatan */}
         <section className="mt-7 grid gap-4 sm:grid-cols-2">
-          {s.payment_info && (
+          {s.payment_info && status !== "paid" && (
             <div className="rounded-2xl border-[2.5px] border-ink bg-mint-soft p-4">
               <p className="font-display font-bold">💳 Cara pembayaran</p>
               <p className="mt-1 whitespace-pre-line text-sm font-semibold">{s.payment_info}</p>

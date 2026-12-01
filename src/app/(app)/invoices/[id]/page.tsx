@@ -5,6 +5,7 @@ import { requireUser } from "@/lib/auth";
 import { getInvoice, getSettings } from "@/lib/data";
 import { dateInZone, daysBetween, formatDate, formatDateTime, formatMoney, todayISO } from "@/lib/format";
 import { displayStatus } from "@/lib/invoice-calc";
+import { lastPaymentDate } from "@/lib/invoice-messages";
 import { emailConfigured, publicInvoiceUrl, usingResendTestSender } from "@/lib/mailer";
 import { PageHeader } from "@/components/server-ui";
 import { StatusBadge } from "@/components/ui";
@@ -88,6 +89,8 @@ export default async function InvoiceDetailPage({ params }: PageProps<"/invoices
           currency={inv.currency}
           total={inv.total}
           remaining={remaining}
+          amountPaid={inv.amount_paid}
+          lastPaidOn={lastPaymentDate(inv.payments)}
           dueDate={inv.due_date}
           today={today}
           publicUrl={url}

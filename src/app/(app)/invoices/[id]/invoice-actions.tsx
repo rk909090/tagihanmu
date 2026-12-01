@@ -13,8 +13,9 @@ import {
   sendInvoiceEmail,
 } from "@/app/actions/invoices";
 import type { ActionState } from "@/lib/action-state";
-import { formatDate, formatMoney, toWhatsAppNumber } from "@/lib/format";
+import { formatMoney, toWhatsAppNumber } from "@/lib/format";
 import type { DisplayStatus } from "@/lib/invoice-calc";
+import { buildClientMessage, defaultEmailSubject, messageKind, sendLabels, type MessageContext } from "@/lib/invoice-messages";
 import { FieldError, FormMessage, SubmitButton } from "@/components/ui";
 import { ConfirmAction, Modal } from "@/components/modal";
 
@@ -26,6 +27,9 @@ export type InvoiceActionsProps = {
   currency: string;
   total: number;
   remaining: number;
+  amountPaid: number;
+  /** Tanggal pembayaran terakhir (YYYY-MM-DD) */
+  lastPaidOn: string | null;
   dueDate: string;
   today: string;
   publicUrl: string;
@@ -44,15 +48,21 @@ function fireConfetti() {
   setTimeout(() => confetti({ particleCount: 80, angle: 120, spread: 70, origin: { x: 1 }, colors }), 350);
 }
 
-function buildMessage(p: InvoiceActionsProps, reminder: boolean) {
-  const amount = formatMoney(p.remaining, p.currency);
-  const proj = p.title ? ` untuk ${p.title}` : "";
-  const greet = `Halo ${p.client.name.split(" ")[0]} 👋`;
-  const sign = p.businessName ? `\n\nSalam,\n${p.businessName}` : "";
-  if (reminder) {
-    return `${greet}\n\nMau mengingatkan dengan sopan, invoice ${p.number}${proj} sebesar ${amount} sudah melewati jatuh tempo (${formatDate(p.dueDate)}).\n\nDetail & cara pembayaran bisa dilihat di sini:\n${p.publicUrl}\n\nKalau sudah transfer, abaikan pesan ini ya. Terima kasih banyak! 🙏${sign}`;
-  }
-  return `${greet}\n\nBerikut invoice ${p.number}${proj} sebesar ${amount}, jatuh tempo ${formatDate(p.dueDate)}.\n\nDetail & cara pembayaran:\n${p.publicUrl}\n\nTerima kasih atas kerja samanya! 🙏${sign}`;
+function messageContext(p: InvoiceActionsProps): MessageContext {
+  return {
+    kind: messageKind(p.status),
+    number: p.number,
+    title: p.title,
+    currency: p.currency,
+    total: p.total,
+    amountPaid: p.amountPaid,
+    remaining: p.remaining,
+    dueDate: p.dueDate,
+    lastPaidOn: p.lastPaidOn,
+    clientName: p.client.name,
+    businessName: p.businessName,
+    publicUrl: p.publicUrl,
+  };
 }
 
 export function InvoiceActions(p: InvoiceActionsProps) {
@@ -80,8 +90,9 @@ export function InvoiceActions(p: InvoiceActionsProps) {
     return () => clearTimeout(t);
   }, [toast]);
 
-  const reminder = p.status === "overdue";
-  const message = buildMessage(p, reminder);
+  const ctx = messageContext(p);
+  const labels = sendLabels(ctx.kind, p.status === "draft");
+  const message = buildClientMessage(ctx);
   const wa = toWhatsAppNumber(p.client.phone);
   const waUrl = `https://wa.me/${wa}?text=${encodeURIComponent(message)}`;
   const canSend = p.status !== "cancelled";
@@ -110,7 +121,7 @@ export function InvoiceActions(p: InvoiceActionsProps) {
       <div className="no-print flex flex-wrap gap-2">
         {canSend && (
           <button type="button" className="btn btn-pink" onClick={() => setSendOpen(true)}>
-            <Send className="size-5" strokeWidth={2.75} /> {reminder ? "Ingatkan klien" : p.status === "draft" ? "Kirim ke klien" : "Kirim ulang"}
+            <Send className="size-5" strokeWidth={2.75} /> {labels.button}
           </button>
         )}
         {canPay && (
@@ -168,7 +179,7 @@ export function InvoiceActions(p: InvoiceActionsProps) {
       )}
 
       {/* Modal kirim */}
-      <Modal open={sendOpen} onClose={() => setSendOpen(false)} title={reminder ? "Ingatkan klien ⏰" : "Kirim invoice 📨"}>
+      <Modal open={sendOpen} onClose={() => setSendOpen(false)} title={labels.modalTitle}>
         <div className="space-y-3">
           {p.isLocalUrl && (
             <p className="rounded-xl border-[2.5px] border-ink bg-orange/40 px-3 py-2 text-sm font-bold">
@@ -202,7 +213,7 @@ export function InvoiceActions(p: InvoiceActionsProps) {
             <Mail className="size-5" strokeWidth={2.75} /> Kirim via email
           </button>
           <div>
-            <span className="label">Link invoice untuk klien</span>
+            <span className="label">{labels.linkLabel}</span>
             <div className="flex gap-2">
               <input readOnly value={p.publicUrl} className="input text-sm" onFocus={(e) => e.currentTarget.select()} aria-label="Link invoice" />
               <button type="button" className="btn btn-yellow btn-icon" onClick={copyLink} aria-label="Salin link">
@@ -221,7 +232,7 @@ export function InvoiceActions(p: InvoiceActionsProps) {
       </Modal>
 
       <Modal open={emailOpen} onClose={() => setEmailOpen(false)} title="Kirim via email 💌">
-        {emailOpen && <EmailForm {...p} message={message} onSent={(m) => { setEmailOpen(false); setToast(m); }} />}
+        {emailOpen && <EmailForm {...p} onSent={(m) => { setEmailOpen(false); setToast(m); }} />}
       </Modal>
 
       <Modal open={payOpen} onClose={() => setPayOpen(false)} title="Catat pembayaran 💰">
@@ -240,7 +251,8 @@ export function InvoiceActions(p: InvoiceActionsProps) {
   );
 }
 
-function EmailForm(p: InvoiceActionsProps & { message: string; onSent: (m: string) => void }) {
+function EmailForm(p: InvoiceActionsProps & { onSent: (m: string) => void }) {
+  const emailCtx = messageContext(p);
   const [state, onSubmit, pending] = useActionForm(sendInvoiceEmail.bind(null, p.id));
   const { onSent } = p;
   useEffect(() => {
@@ -296,7 +308,7 @@ function EmailForm(p: InvoiceActionsProps & { message: string; onSent: (m: strin
           name="subject"
           required
           className="input"
-          defaultValue={`${p.status === "overdue" ? "Pengingat: " : ""}Invoice ${p.number}${p.businessName ? ` dari ${p.businessName}` : ""}`}
+          defaultValue={defaultEmailSubject(emailCtx)}
         />
       </div>
       <div>
@@ -307,7 +319,7 @@ function EmailForm(p: InvoiceActionsProps & { message: string; onSent: (m: strin
           name="message"
           rows={7}
           className="input text-sm"
-          defaultValue={p.message.replace(/\n\nDetail[^\n]*\n[^\n]*/, "")}
+          defaultValue={buildClientMessage(emailCtx, { includeLink: false })}
         />
         <p className="mt-1 text-xs font-bold text-muted">
           Info pengirim, tombol &quot;Lihat & unduh invoice&quot;, info pembayaran, dan footer Tagihanmu otomatis ditambahkan.

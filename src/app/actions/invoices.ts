@@ -9,7 +9,8 @@ import { requireUser } from "@/lib/auth";
 import { execute, queryOne, transaction } from "@/lib/db";
 import { addEvent, getInvoice, getSettings } from "@/lib/data";
 import { type ActionState, zodFieldErrors } from "@/lib/action-state";
-import { calcTotals, lineAmount, round2 } from "@/lib/invoice-calc";
+import { calcTotals, displayStatus, lineAmount, round2 } from "@/lib/invoice-calc";
+import { messageKind } from "@/lib/invoice-messages";
 import { CURRENCIES, addDaysISO, formatMoney, todayISO } from "@/lib/format";
 import { buildInvoiceEmail, emailConfigured, sendViaResend, senderFromUser } from "@/lib/mailer";
 
@@ -187,6 +188,13 @@ function revalidateInvoice(id: number) {
 
 const CHANNEL_LABEL: Record<string, string> = { whatsapp: "WhatsApp", link: "link (disalin)", manual: "manual" };
 
+/** Awalan catatan riwayat pengiriman sesuai status invoice. */
+function sentEventPrefix(status: string) {
+  if (status === "paid") return "Bukti lunas dikirim";
+  if (status === "partial") return "Konfirmasi pembayaran dikirim";
+  return "Dikirim";
+}
+
 /** Menandai invoice terkirim (dipakai setelah share WhatsApp / salin link / tandai manual). */
 export async function markSent(id: number, channel: "whatsapp" | "link" | "manual"): Promise<ActionState> {
   const me = await requireUser();
@@ -198,9 +206,9 @@ export async function markSent(id: number, channel: "whatsapp" | "link" | "manua
   } else if (!inv.sent_at) {
     await execute("UPDATE invoices SET sent_at = NOW() WHERE id = ?", [id]);
   }
-  await addEvent(id, "sent", `Dikirim via ${CHANNEL_LABEL[channel] ?? channel}`);
+  await addEvent(id, "sent", `${sentEventPrefix(inv.status)} via ${CHANNEL_LABEL[channel] ?? channel}`);
   revalidateInvoice(id);
-  return { ok: true, message: "Invoice ditandai terkirim 📨" };
+  return { ok: true, message: inv.status === "paid" ? "Bukti lunas ditandai terkirim 🎉" : "Invoice ditandai terkirim 📨" };
 }
 
 const emailSchema = z.object({
@@ -221,7 +229,8 @@ export async function previewInvoiceEmail(
   const settings = await getSettings(me.id);
   const subject = String(input.subject ?? "").trim().slice(0, 200) || `Invoice ${inv.number}`;
   const message = String(input.message ?? "").trim().slice(0, 5000);
-  const email = buildInvoiceEmail({ invoice: inv, settings, sender: senderFromUser(settings, me), subject, message });
+  const kind = messageKind(displayStatus(inv.status, inv.due_date, todayISO(settings.timezone)));
+  const email = buildInvoiceEmail({ invoice: inv, settings, sender: senderFromUser(settings, me), subject, message, kind });
   return { html: email.html, from: email.from, replyTo: email.replyTo, subject: email.subject };
 }
 
@@ -242,6 +251,7 @@ export async function sendInvoiceEmail(id: number, _prev: ActionState, formData:
       sender: senderFromUser(settings, me),
       subject: parsed.data.subject,
       message: parsed.data.message,
+      kind: messageKind(displayStatus(inv.status, inv.due_date, todayISO(settings.timezone))),
     });
     await sendViaResend(email, parsed.data.to, parsed.data.cc || undefined);
   } catch (e) {
@@ -251,9 +261,12 @@ export async function sendInvoiceEmail(id: number, _prev: ActionState, formData:
   if (inv.status === "draft") {
     await execute("UPDATE invoices SET status = 'sent', sent_at = COALESCE(sent_at, NOW()) WHERE id = ?", [id]);
   }
-  await addEvent(id, "sent", `Dikirim via email ke ${parsed.data.to}`);
+  await addEvent(id, "sent", `${sentEventPrefix(inv.status)} via email ke ${parsed.data.to}`);
   revalidateInvoice(id);
-  return { ok: true, message: `Email terkirim ke ${parsed.data.to} 💌` };
+  return {
+    ok: true,
+    message: inv.status === "paid" ? `Bukti lunas terkirim ke ${parsed.data.to} 🎉` : `Email terkirim ke ${parsed.data.to} 💌`,
+  };
 }
 
 const paymentSchema = z.object({
