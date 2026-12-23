@@ -2,13 +2,14 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { FileText, House, Package, Plus, Settings, Users } from "lucide-react";
+import { AlarmClock, FileText, House, Package, Plus, Settings, Users } from "lucide-react";
 
 const ITEMS = [
   { href: "/dashboard", label: "Beranda", icon: House, color: "var(--c-yellow)" },
   { href: "/invoices", label: "Invoice", icon: FileText, color: "var(--c-sky)" },
   { href: "/clients", label: "Klien", icon: Users, color: "var(--c-pink)" },
   { href: "/services", label: "Layanan", icon: Package, color: "var(--c-mint)" },
+  { href: "/reminders", label: "Pengingat", icon: AlarmClock, color: "var(--c-orange)" },
   { href: "/settings", label: "Pengaturan", icon: Settings, color: "var(--c-lavender)" },
 ];
 

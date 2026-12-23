@@ -3,7 +3,7 @@ import { NextResponse, type NextRequest } from "next/server";
 // Pemeriksaan optimistis: hanya cek ada/tidaknya cookie sesi untuk redirect cepat.
 // Verifikasi sesungguhnya (tanda tangan JWT + user di DB) dilakukan di server lewat requireUser().
 const SESSION_COOKIE = "tgh_session";
-const PUBLIC_PREFIXES = ["/login", "/setup", "/i/", "/logo/"];
+const PUBLIC_PREFIXES = ["/login", "/setup", "/i/", "/logo/", "/api/cron/"];
 
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;

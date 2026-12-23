@@ -16,6 +16,7 @@ Dibuat dengan **Next.js 16** (App Router, Server Actions), **MySQL/MariaDB**, Ta
 | Invoice | Nomor otomatis (`PREFIX-TAHUN-0001`) atau manual, banyak item, diskon (% / nominal), pajak (PPN 11%/12%/custom), multi mata uang (IDR, USD, SGD, AUD, EUR), catatan & syarat. |
 | Status | Draft → Terkirim → Dibayar Sebagian → Lunas, plus Terlambat (otomatis bila lewat jatuh tempo) dan Dibatalkan. |
 | Kirim | WhatsApp (pesan otomatis + link), email via **Resend** (dengan pratinjau), salin link. Pesan berubah jadi pengingat sopan bila terlambat. |
+| Pengingat | Email otomatis ke klien yang telat bayar (jeda, batas jumlah, dan jam kirim bisa diatur; mati secara bawaan), pengingat manual WhatsApp/email sekali klik, jeda per invoice. |
 | Halaman klien | Link publik `/i/<token>` untuk klien: lihat invoice, info pembayaran, unduh PDF / cetak. Tercatat kapan pertama kali dibuka (bot pratinjau link diabaikan). |
 | Pembayaran | Catat pembayaran sebagian/penuh, hapus pembayaran, status dihitung ulang otomatis, konfeti saat lunas 🎉. |
 | Lainnya | Duplikat invoice, batalkan/aktifkan lagi, hapus, riwayat aktivitas, upload logo usaha, pengaturan bawaan (pajak, jatuh tempo, zona waktu WIB/WITA/WIT). |
@@ -97,6 +98,19 @@ Format email yang dikirim:
   dan footer "dibuat dengan Tagihanmu" + logo + https://tagihanmu.my.id
 - Tombol **Pratinjau email** di dialog kirim menampilkan HTML yang persis sama dengan yang akan dikirim.
 
+## Pengingat otomatis
+
+Aturan jadwal ada di `src/lib/reminder-rules.ts`, pengirimnya di `src/lib/reminders.ts`. Hostinger mematikan proses
+Node.js yang menganggur, jadi pemicunya harus dari luar: cron tiap jam yang menjalankan
+
+```
+curl -fsS -X POST https://tagihanmu.my.id/api/cron/reminders
+```
+
+Endpoint ini tanpa kunci rahasia karena idempoten: paling banyak satu email per invoice per hari (kunci unik di tabel
+`invoice_reminders`), dan pemanggil tidak bisa memilih penerima, isi, atau waktu. Email hanya dikirim dari jam pilihan
+sampai pukul 20.00 zona waktu di Pengaturan. Halaman Pengingat menampilkan kapan cron terakhir berjalan.
+
 ## Struktur
 
 ```
@@ -118,5 +132,5 @@ src/app/i/[token]/            Halaman invoice publik untuk klien (+ cetak PDF)
 - **PDF** dibuat lewat dialog cetak browser ("Simpan sebagai PDF"), bukan generator PDF di server. Tata letak cetak sudah diuji: muat 1 halaman A4 untuk invoice 2 item.
 - **Email (Resend)** sudah diuji ke server tiruan yang meniru API Resend (bentuk request, header, penanganan error), belum dengan API key Resend asli.
 - **Link invoice** baru bisa dibuka klien setelah aplikasi online dan `APP_URL` diisi domain.
-- Belum ada: invoice berulang (recurring), pengingat otomatis terjadwal, multi-pengguna/tim, laporan pajak/ekspor CSV, integrasi payment gateway.
+- Belum ada: invoice berulang (recurring), pengingat WhatsApp otomatis, multi-pengguna/tim, laporan pajak/ekspor CSV, integrasi payment gateway.
 - Stat "Masuk bulan ini" & grafik dihitung dari tanggal pembayaran yang kamu catat. Grafik hanya menampilkan mata uang bawaan.

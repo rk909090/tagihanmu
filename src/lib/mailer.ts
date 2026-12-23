@@ -178,7 +178,13 @@ export function buildInvoiceEmail(opts: {
 }
 
 /** Kirim lewat Resend REST API (https://resend.com/docs/api-reference/emails/send-email). */
-export async function sendViaResend(email: InvoiceEmail, to: string, cc?: string): Promise<{ id: string }> {
+export async function sendViaResend(
+  email: InvoiceEmail,
+  to: string,
+  cc?: string,
+  /** Kunci tetap agar pengiriman ulang tidak menghasilkan email ganda */
+  idempotencyKey: string = crypto.randomUUID(),
+): Promise<{ id: string }> {
   const key = process.env.RESEND_API_KEY?.trim();
   if (!key) throw new Error("RESEND_API_KEY belum diisi.");
   // RESEND_API_URL hanya untuk pengujian (server tiruan); default ke API resmi.
@@ -188,7 +194,7 @@ export async function sendViaResend(email: InvoiceEmail, to: string, cc?: string
     headers: {
       Authorization: `Bearer ${key}`,
       "Content-Type": "application/json",
-      "Idempotency-Key": crypto.randomUUID(),
+      "Idempotency-Key": idempotencyKey,
     },
     body: JSON.stringify({
       from: email.from,

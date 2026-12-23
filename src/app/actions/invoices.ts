@@ -9,7 +9,8 @@ import { requireUser } from "@/lib/auth";
 import { execute, queryOne, transaction } from "@/lib/db";
 import { addEvent, getInvoice, getSettings } from "@/lib/data";
 import { type ActionState, zodFieldErrors } from "@/lib/action-state";
-import { calcTotals, displayStatus, lineAmount, round2 } from "@/lib/invoice-calc";
+import { calcTotals, displayStatus, type DisplayStatus, type InvoiceStatus, lineAmount, round2 } from "@/lib/invoice-calc";
+import { recordManualReminder } from "@/lib/reminders";
 import { messageKind } from "@/lib/invoice-messages";
 import { CURRENCIES, addDaysISO, formatMoney, todayISO } from "@/lib/format";
 import { buildInvoiceEmail, emailConfigured, sendViaResend, senderFromUser } from "@/lib/mailer";
@@ -174,8 +175,8 @@ class UserError extends Error {
 }
 
 async function ownInvoice(userId: number, id: number) {
-  return queryOne<{ id: number; status: string; total: number; amount_paid: number; sent_at: string | null; currency: string }>(
-    "SELECT id, status, total, amount_paid, sent_at, currency FROM invoices WHERE id = ? AND user_id = ?",
+  return queryOne<{ id: number; status: InvoiceStatus; total: number; amount_paid: number; sent_at: string | null; currency: string; due_date: string }>(
+    "SELECT id, status, total, amount_paid, sent_at, currency, due_date FROM invoices WHERE id = ? AND user_id = ?",
     [id, userId],
   );
 }
@@ -184,12 +185,14 @@ function revalidateInvoice(id: number) {
   revalidatePath(`/invoices/${id}`);
   revalidatePath("/invoices");
   revalidatePath("/dashboard");
+  revalidatePath("/reminders");
 }
 
 const CHANNEL_LABEL: Record<string, string> = { whatsapp: "WhatsApp", link: "link (disalin)", manual: "manual" };
 
 /** Awalan catatan riwayat pengiriman sesuai status invoice. */
-function sentEventPrefix(status: string) {
+function sentEventPrefix(status: DisplayStatus) {
+  if (status === "overdue") return "Pengingat dikirim";
   if (status === "paid") return "Bukti lunas dikirim";
   if (status === "partial") return "Konfirmasi pembayaran dikirim";
   return "Dikirim";
@@ -206,7 +209,10 @@ export async function markSent(id: number, channel: "whatsapp" | "link" | "manua
   } else if (!inv.sent_at) {
     await execute("UPDATE invoices SET sent_at = NOW() WHERE id = ?", [id]);
   }
-  await addEvent(id, "sent", `${sentEventPrefix(inv.status)} via ${CHANNEL_LABEL[channel] ?? channel}`);
+  const today = todayISO((await getSettings(me.id)).timezone);
+  const status = displayStatus(inv.status, inv.due_date, today);
+  if (status === "overdue" && channel === "whatsapp") await recordManualReminder(id, "whatsapp", "", today);
+  await addEvent(id, status === "overdue" ? "reminder" : "sent", `${sentEventPrefix(status)} via ${CHANNEL_LABEL[channel] ?? channel}`);
   revalidateInvoice(id);
   return { ok: true, message: inv.status === "paid" ? "Bukti lunas ditandai terkirim 🎉" : "Invoice ditandai terkirim 📨" };
 }
@@ -244,6 +250,8 @@ export async function sendInvoiceEmail(id: number, _prev: ActionState, formData:
   if (!inv) return { error: "Invoice tidak ditemukan." };
   if (inv.status === "cancelled") return { error: "Invoice dibatalkan, tidak bisa dikirim." };
   const settings = await getSettings(me.id);
+  const today = todayISO(settings.timezone);
+  const status = displayStatus(inv.status, inv.due_date, today);
   try {
     const email = buildInvoiceEmail({
       invoice: inv,
@@ -251,7 +259,7 @@ export async function sendInvoiceEmail(id: number, _prev: ActionState, formData:
       sender: senderFromUser(settings, me),
       subject: parsed.data.subject,
       message: parsed.data.message,
-      kind: messageKind(displayStatus(inv.status, inv.due_date, todayISO(settings.timezone))),
+      kind: messageKind(status),
     });
     await sendViaResend(email, parsed.data.to, parsed.data.cc || undefined);
   } catch (e) {
@@ -261,7 +269,8 @@ export async function sendInvoiceEmail(id: number, _prev: ActionState, formData:
   if (inv.status === "draft") {
     await execute("UPDATE invoices SET status = 'sent', sent_at = COALESCE(sent_at, NOW()) WHERE id = ?", [id]);
   }
-  await addEvent(id, "sent", `${sentEventPrefix(inv.status)} via email ke ${parsed.data.to}`);
+  if (status === "overdue") await recordManualReminder(id, "email", parsed.data.to, today);
+  await addEvent(id, status === "overdue" ? "reminder" : "sent", `${sentEventPrefix(status)} via email ke ${parsed.data.to}`);
   revalidateInvoice(id);
   return {
     ok: true,

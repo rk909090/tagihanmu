@@ -79,9 +79,16 @@ export default async function DashboardPage({ searchParams }: PageProps<"/dashbo
                 ? `Ada ${overdueCount} invoice yang telat dibayar. Saatnya colek klien dengan sopan 😉`
                 : "Semua aman terkendali. Mau nagih siapa hari ini?"}
           </p>
-          <Link href="/invoices/new" className="btn btn-pink mt-4">
-            <Plus className="size-5" strokeWidth={3.5} /> Buat invoice
-          </Link>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <Link href="/invoices/new" className="btn btn-pink">
+              <Plus className="size-5" strokeWidth={3.5} /> Buat invoice
+            </Link>
+            {overdueCount > 0 && (
+              <Link href="/reminders" className="btn">
+                <AlarmClock className="size-5" strokeWidth={2.75} /> Ingatkan
+              </Link>
+            )}
+          </div>
         </div>
         <Image
           src={overdueCount > 0 ? "/illustrations/overdue.png" : "/illustrations/mascot.png"}

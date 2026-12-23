@@ -133,6 +133,39 @@ CREATE TABLE IF NOT EXISTS invoice_events (
   KEY idx_events_invoice (invoice_id),
   CONSTRAINT fk_events_invoice FOREIGN KEY (invoice_id) REFERENCES invoices(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS reminder_settings (
+  user_id INT UNSIGNED NOT NULL PRIMARY KEY,
+  enabled TINYINT(1) NOT NULL DEFAULT 0,
+  first_after_days SMALLINT UNSIGNED NOT NULL DEFAULT 1,
+  repeat_every_days SMALLINT UNSIGNED NOT NULL DEFAULT 7,
+  max_count SMALLINT UNSIGNED NOT NULL DEFAULT 3,
+  send_hour TINYINT UNSIGNED NOT NULL DEFAULT 9,
+  last_run_at DATETIME NULL,
+  CONSTRAINT fk_reminder_settings_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS invoice_reminders (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  invoice_id INT UNSIGNED NOT NULL,
+  channel VARCHAR(20) NOT NULL,
+  automatic TINYINT(1) NOT NULL DEFAULT 0,
+  status ENUM('sending','sent','failed') NOT NULL DEFAULT 'sent',
+  recipient VARCHAR(190) NOT NULL DEFAULT '',
+  error VARCHAR(255) NOT NULL DEFAULT '',
+  reminder_date DATE NOT NULL,
+  auto_key VARCHAR(40) NULL,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  UNIQUE KEY uq_reminders_auto (auto_key),
+  KEY idx_reminders_invoice (invoice_id),
+  CONSTRAINT fk_reminders_invoice FOREIGN KEY (invoice_id) REFERENCES invoices(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS invoice_reminder_pauses (
+  invoice_id INT UNSIGNED NOT NULL PRIMARY KEY,
+  created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  CONSTRAINT fk_reminder_pauses_invoice FOREIGN KEY (invoice_id) REFERENCES invoices(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 `;
 
 /** Pecah menjadi statement tunggal (skema tidak memuat ";" di dalam string). */

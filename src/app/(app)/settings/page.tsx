@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { LogOut } from "lucide-react";
+import Link from "next/link";
+import { AlarmClock, LogOut } from "lucide-react";
 import { requireUser } from "@/lib/auth";
 import { getSettings } from "@/lib/data";
 import { emailConfigured, senderAddress, senderFromUser, usingResendTestSender } from "@/lib/mailer";
@@ -24,6 +25,13 @@ export default async function SettingsPage() {
         <aside className="space-y-6">
           <LogoForm hasLogo={Boolean(settings.has_logo)} userId={user.id} version={settings.logo_updated_at ?? ""} />
           <InstallApp />
+          <section className="card p-5">
+            <h2 className="text-lg font-bold">⏰ Pengingat telat bayar</h2>
+            <p className="mt-1 text-sm font-semibold text-muted">Atur email otomatis untuk klien yang lewat jatuh tempo.</p>
+            <Link href="/reminders" className="btn btn-yellow btn-sm mt-3 w-full">
+              <AlarmClock className="size-4" strokeWidth={3} /> Buka Pengingat
+            </Link>
+          </section>
           <section className="card p-5">
             <h2 className="text-lg font-bold">📮 Email (Resend)</h2>
             <div className="mt-2 space-y-2 text-sm font-semibold">

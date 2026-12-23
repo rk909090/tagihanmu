@@ -22,6 +22,7 @@ const EVENT_ICON: Record<string, string> = {
   updated: "✏️",
   sent: "📨",
   viewed: "👀",
+  reminder: "⏰",
   payment: "💰",
   payment_deleted: "↩️",
   cancelled: "🚫",
